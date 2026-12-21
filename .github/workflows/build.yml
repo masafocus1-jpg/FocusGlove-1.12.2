@@ -1,0 +1,51 @@
+
+name: Build FocusGlove 1.12.2
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'FocusGlove_GitHub_Actions.zip'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Unpack source
+        run: |
+          unzip -q FocusGlove_GitHub_Actions.zip -d project
+          test -d project/src/main/java
+
+      - name: Download Forge MDK
+        run: |
+          curl -fL https://maven.minecraftforge.net/net/minecraftforge/forge/1.12.2-14.23.5.2860/forge-1.12.2-14.23.5.2860-mdk.zip -o forge.zip
+          mkdir forge
+          unzip -q forge.zip -d forge
+
+      - name: Prepare project
+        run: |
+          rm -rf forge/src
+          cp -a project/src forge/src
+          sed -i "s/mappings channel: .*/mappings channel: 'snapshot', version: '20171003-1.12'/" forge/build.gradle
+
+      - name: Build mod
+        working-directory: forge
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusGlove-1.12.2
+          path: forge/build/libs/*.jar
